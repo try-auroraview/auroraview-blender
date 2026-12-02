@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "repository": "try-auroraview/auroraview-offscreen",
+  "version": "0.1.0",
+  "tag": "v0.1.0",
+  "wheel": {
+    "name": "auroraview_offscreen-0.1.0-py3-none-any.whl",
+    "url": "https://github.com/try-auroraview/auroraview-offscreen/releases/download/v0.1.0/auroraview_offscreen-0.1.0-py3-none-any.whl",
+    "sha256": "c96a7b46816f866aba3702ad2a919151ec5db22579e565e20bfdf4086732dee4"
+  },
+  "runtime_win32_x64": {
+    "name": "auroraview-offscreen-runtime-0.1.0-win32-x64.zip",
+    "url": "https://github.com/try-auroraview/auroraview-offscreen/releases/download/v0.1.0/auroraview-offscreen-runtime-0.1.0-win32-x64.zip",
+    "sha256": "cdf42ab4bd8d11c6fe9c9909bc204d175d11d01f186f4fe87273de6bd116d7f8"
+  }
+}
