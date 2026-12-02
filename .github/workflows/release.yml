@@ -42,14 +42,20 @@ jobs:
         run: |
           python tools/build_extension.py
           python tools/verify_extension.py
-      - name: Build and verify Web-editor extension ZIP (when offscreen wheel is provided)
-        if: inputs.offscreen_wheel_url != ''
+      - name: Build and verify Web-editor extension ZIP
         env:
-          WHEEL_URL: ${{ inputs.offscreen_wheel_url }}
-          WHEEL_SHA256: ${{ inputs.offscreen_wheel_sha256 }}
+          INPUT_WHEEL_URL: ${{ inputs.offscreen_wheel_url }}
+          INPUT_WHEEL_SHA256: ${{ inputs.offscreen_wheel_sha256 }}
         run: |
           set -euo pipefail
-          test -n "$WHEEL_SHA256" || { echo "offscreen_wheel_sha256 is required" >&2; exit 1; }
+          if [ -n "$INPUT_WHEEL_URL" ]; then
+            test -n "$INPUT_WHEEL_SHA256" || { echo "offscreen_wheel_sha256 is required" >&2; exit 1; }
+            WHEEL_URL="$INPUT_WHEEL_URL"
+            WHEEL_SHA256="$INPUT_WHEEL_SHA256"
+          else
+            WHEEL_URL=$(python -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['url'])")
+            WHEEL_SHA256=$(python -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['sha256'])")
+          fi
           mkdir -p .tmp-offscreen
           wheel_name="${WHEEL_URL##*/}"
           curl -fsSL --retry 3 --retry-delay 2 -o ".tmp-offscreen/$wheel_name" "$WHEEL_URL"
