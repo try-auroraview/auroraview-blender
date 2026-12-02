@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.0b1 — preview release candidate
+
+- Mount interactive HTML editors inside native Blender `IMAGE_EDITOR` regions via
+  `open_editor` and `auroraview-offscreen` (#5).
+- Support public borrowed `BackendSession` and `auroraview-dcc-mcp` `ToolSet`
+  contracts without private DCC-MCP imports (#6).
+- Verify Blender scene rotation (all Euler orders, quaternion, axis-angle) and
+  selection readback/atomicity in `BlenderSceneAdapter` (#8).
+- Add modal-to-renderer input contract tests (`Ctrl+A`, committed Unicode, focus
+  isolation, delivery error surfacing) and `docs/input-acceptance.md` (#7).
+- Align `pyproject.toml`, `blender_manifest.toml`, and `bl_info` metadata,
+  update Core compatibility (`auroraview>=0.5.13`) and standalone
+  `auroraview-offscreen` documentation, and add automated extension release
+  packaging (`.github/workflows/release.yml`).
+
 ## Native tool development
 
 - Add Blender-native selection/transform panels and public consumer panel registration.
@@ -15,8 +30,3 @@
 - Sidebar launcher, add-on registration, file-load/reload cleanup and session ownership
 - Explicit Core contract checks and fail-closed unsupported platform paths
 - Source/package CI and a real Blender addon-host probe
-
-The reviewed adapter source is 79425d579c127324b797113f6ffd985351c52569.
-The adapter passed 17 unit checks and 21 actual addon-host checks. A native WebView
-was not created. The required Core changes are proposed in Core PR #497; there
-is no released compatible dependency version or native support certification.

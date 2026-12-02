@@ -17,9 +17,9 @@ bl_info = {
     "name": "AuroraView Blender",
     "author": "AuroraView contributors",
     "version": (0, 1, 0),
-    "blender": (3, 6, 0),
+    "blender": (4, 2, 0),
     "location": "View3D > Sidebar > AuroraView",
-    "description": "Blender host adapter for AuroraView Core (development prototype)",
+    "description": "Blender host adapter, native panels, and optional Web editor for AuroraView",
     "category": "3D View",
 }
 
@@ -118,7 +118,18 @@ def register():
         )
 
         def draw(self, context):
+            dock_report = docking_capabilities(context)
             self.layout.prop(self, "renderer_bundle")
+            self.layout.label(
+                text=dock_report["reason"],
+                icon="CHECKMARK" if dock_report["route_available"] else "INFO",
+            )
+            self.layout.label(
+                text=(
+                    "Portable renderer bundles: "
+                    "github.com/try-auroraview/auroraview-offscreen/releases"
+                )
+            )
             self.layout.label(text="Windows native Web editors require Blender 5.1 or Python 3.12+")
 
     class AURORAVIEW_OT_dock(bpy.types.Operator):

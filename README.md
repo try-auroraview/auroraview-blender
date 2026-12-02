@@ -1,64 +1,67 @@
 # AuroraView Blender
 
-Experimental Blender host adapter for [AuroraView](https://github.com/try-auroraview/auroraview).
-It provides native sidebar tools and an optional interactive HTML surface inside
-an actual Blender editor area. The native Web editor is a development candidate;
-user acceptance and stable release validation remain open.
+Blender host adapter for [AuroraView](https://github.com/try-auroraview/auroraview).
+It provides Blender-native sidebar panels (`Blender 4.2+`, zero external
+dependencies) and an optional interactive HTML editor (`open_editor`) docked
+inside an actual Blender `IMAGE_EDITOR` area.
 
 Blender owns areas, GPU textures, input, registration and one main-thread timer.
-The optional auroraview-offscreen package in Core owns process transport and the
-hidden Chromium renderer. It reuses AuroraView's existing SDK bridge. There is no
-second backend server, event loop or implicit dependency installation.
+The standalone pure-Python [`auroraview-offscreen`](https://github.com/try-auroraview/auroraview-offscreen)
+package owns process transport and the hidden Chromium renderer, reusing
+AuroraView's existing SDK bridge without a second backend server, event loop or
+implicit dependency download.
 
-## Native Web editor
+## Support matrix
 
-The current route requires Windows and Blender's Python 3.12+, tested during
-development with Blender 5.1.1 / Python 3.13.9. The ordinary native sidebar still
-works without a renderer on Blender 4.2+.
+| Route | OS | Blender | Python | External requirement | Status |
+| --- | --- | --- | --- | --- | --- |
+| **Native Sidebar (`register_panel`)** | Win / macOS / Linux | 4.2+ | 3.11+ | None | Host-verified (4.2.3 / 4.3.2) |
+| **Native Web Editor (`open_editor`)** | Windows x64 | 5.1+ (Py 3.12+) | 3.12+ | `auroraview-offscreen` wheel + Portable Bundle | Experimental preview (click/readback verified; keyboard/IME/clipboard/DnD pending) |
+| **Floating WebView (`BlenderSession`)** | Windows x64 | 4.2+ | 3.11+ | `auroraview>=0.5.13` | Experimental (headless/unit verified; live GUI unverified) |
 
-Build the optional pure-Python client wheel and verified portable renderer from
-Core's packages/auroraview-offscreen. Package the wheel explicitly:
+## For Blender users (Extension install)
+
+1. Download an extension ZIP from
+   [`auroraview-blender` Releases](https://github.com/try-auroraview/auroraview-blender/releases):
+   - `auroraview_blender-0.1.0.zip`: pure native sidebar panels only (all platforms, Blender 4.2+).
+   - `auroraview_blender-0.1.0-with-offscreen.zip`: includes the pure-Python `auroraview-offscreen` client wheel for Native Web Editor (Windows Python 3.12+).
+2. For Native Web Editor, also download and extract the verified portable renderer bundle from
+   [`auroraview-offscreen` Releases](https://github.com/try-auroraview/auroraview-offscreen/releases).
+3. In Blender: **Preferences > Get Extensions > Install from Disk**, enable **AuroraView Blender**, and select the extracted **Renderer bundle** folder in add-on preferences.
+4. Open **View3D > Sidebar > AuroraView** and press **Open Web Editor** (or **Close Web Editors** to release the owned surfaces and renderer).
+
+For local development builds from source:
 
 ```powershell
 python tools/build_extension.py --offscreen-wheel <auroraview_offscreen-wheel>
 python tools/verify_extension.py --offscreen-wheel <auroraview_offscreen-wheel>
-```
-
-Install the ZIP through Blender's Extensions UI, choose the extracted renderer
-bundle in add-on preferences, then use **Open Web Editor** in View3D > Sidebar >
-AuroraView. It splits the active area and mounts the scene example there.
-**Close Web Editors** releases the owned surfaces and renderer.
-
-For a dedicated source demo with isolated Blender configuration:
-
-```powershell
 .\tools\launch_demo.ps1 -RendererBundle <extracted-bundle> -Client <client-wheel-or-python-directory>
 ```
 
-See [native Web editor setup and public backend integration](docs/native-web.md),
+See [native Web editor setup](docs/native-web.md),
 [ownership decision](docs/adr/0001-native-web-surfaces.md), and
 [validation boundaries](docs/validation.md).
 
-## Existing backend integration
+## For tool & add-on developers
 
-`open_editor(html=..., backend=session, events=(...))` borrows an existing public
-BackendSession. Calls and events use its public contract; view cleanup releases
-its own subscriptions and requests without closing the borrowed backend. The
-default scene explorer is a small local demo, not a replacement DCC-MCP registry.
+- **Native Blender controls (zero Core dependency)**: use `register_panel` /
+  `unregister_panel` on Blender's main thread. See [panel API](docs/native-panels.md).
+- **Docked HTML tools with your own backend**: call
+  `open_editor(html=..., backend=session, events=(...))` with any public
+  `BackendSession` or `auroraview-dcc-mcp` `ToolSet` lease. View cleanup
+  releases its own subscriptions and requests without closing the borrowed
+  backend.
+- **Standalone floating WebView (experimental)**: `BlenderSession` requires
+  `auroraview>=0.5.13`; see [Core compatibility](docs/core-compatibility.md) and
+  [consumer tools](docs/consumer-tools.md).
 
-Core's BackendSession.borrow(invoke_tool=..., list_tools=..., subscribe=...)
-creates no server or dispatcher. DCC-MCP Core 0.20.41 currently lacks the direct
-public tool invocation and removable subscription APIs needed for in-process
-attachment. Supply a public host adapter or existing MCP client; private server
-fields are unsupported.
+## For DCC-MCP / Agent integrators
 
-## Native sidebar and floating windows
-
-Third-party tools can use register_panel / unregister_panel for ordinary
-Blender-native controls without installing Core. See [panel API](docs/native-panels.md).
-The earlier optional floating WebView route remains experimental and uses the
-[pinned Core contract](docs/core-compatibility.md); it is separate from the new
-native editor surface. See [consumer tools](docs/consumer-tools.md).
+`auroraview_dcc_mcp.ToolSet.borrow()` supplies a synchronous `ToolSession`
+without creating a second server or event loop. Note that `dcc-mcp-core`
+`0.20.41` lacks public direct tool invocation and removable subscription APIs for
+arbitrary in-process tools; supply explicit `ToolSet` declarations, a public host
+adapter, or an existing MCP client. Private server fields are unsupported.
 
 ## Source checks
 
@@ -72,8 +75,8 @@ python tools/build_extension.py
 python tools/verify_extension.py
 ```
 
-CI checks Python 3.10-3.13 and source/package equality. It does not certify live
+CI checks Python 3.10–3.13 and source/package equality. It does not certify live
 Blender rendering. Native input, lifecycle, performance and supported hosts need
-separate application evidence. Version 0.1.0.dev0 is not a stable release.
+separate application evidence. Version `0.1.0b1` is a preview release, not GA.
 
 MIT; see [LICENSE](LICENSE).

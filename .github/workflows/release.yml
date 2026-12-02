@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      offscreen_wheel_url:
+        description: 'Optional URL to a verified auroraview_offscreen-*-py3-none-any.whl release asset'
+        type: string
+        default: ''
+      offscreen_wheel_sha256:
+        description: 'Expected lowercase SHA256 hex digest for offscreen_wheel_url (required when URL is set)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build==1.2.2 hatchling==1.27.0 ruff==0.16.10
+      - name: Run unit tests and lint
+        run: |
+          python -m unittest discover -s tests -v
+          python -m ruff check src tests tools
+          python -m ruff format --check src tests tools
+      - name: Build and verify Python distributions
+        run: |
+          python -m build --no-isolation
+          python tools/verify_wheel.py
+      - name: Build and verify pure-native Blender extension ZIP
+        run: |
+          python tools/build_extension.py
+          python tools/verify_extension.py
+      - name: Build and verify Web-editor extension ZIP (when offscreen wheel is provided)
+        if: inputs.offscreen_wheel_url != ''
+        env:
+          WHEEL_URL: ${{ inputs.offscreen_wheel_url }}
+          WHEEL_SHA256: ${{ inputs.offscreen_wheel_sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "$WHEEL_SHA256" || { echo "offscreen_wheel_sha256 is required" >&2; exit 1; }
+          mkdir -p .tmp-offscreen
+          wheel_name="${WHEEL_URL##*/}"
+          curl -fsSL --retry 3 --retry-delay 2 -o ".tmp-offscreen/$wheel_name" "$WHEEL_URL"
+          echo "$WHEEL_SHA256  .tmp-offscreen/$wheel_name" | sha256sum --check --status
+          ext_ver=$(python -c "import tomllib; print(tomllib.loads(open('blender_manifest.toml', 'rb').read().decode())['version'])")
+          out_zip="dist/auroraview_blender-${ext_ver}-with-offscreen.zip"
+          python tools/build_extension.py --output "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+          python tools/verify_extension.py "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: auroraview-blender-release
+          path: dist/*
+          if-no-files-found: error
+
+  publish-github:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@fa0a91b85d4f404e4ae779e5a7758b526533187a # v4
+        with:
+          name: auroraview-blender-release
+          path: release-assets
+      - name: Verify checksums before upload
+        working-directory: release-assets
+        run: sha256sum --check SHA256SUMS
+      - uses: softprops/action-gh-release@a06a81a03ee405af7b7041a116226b15e9e09754 # v2
+        with:
+          files: release-assets/*
+          prerelease: ${{ contains(github.ref_name, '-') || contains(github.ref_name, 'b') || contains(github.ref_name, 'a') || contains(github.ref_name, 'rc') }}
+          generate_release_notes: true
