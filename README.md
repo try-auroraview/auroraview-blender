@@ -11,6 +11,19 @@ package owns process transport and the hidden Chromium renderer, reusing
 AuroraView's existing SDK bridge without a second backend server, event loop or
 implicit dependency download.
 
+## Showcase
+
+Real-machine recording in **Blender 5.1.1** (Windows x64) running
+[`examples/showcase`](examples/showcase/README.md): a docked React 19 + TypeScript
++ Vite Web build (`@auroraview/sdk`, `@auroraview/agent-ui`, `@xyflow/react`,
+`gsap`) driving procedural **NeoGrid City** presets, interactive WebView clicks,
+and live Cycles/EEVEE viewport/render updates via `auroraview-blender` and
+`auroraview-mcp`.
+
+[![AuroraView Blender NeoGrid City Showcase](https://img.youtube.com/vi/xDfcqLv7XyI/maxresdefault.jpg)](https://www.youtube.com/watch?v=xDfcqLv7XyI)
+
+- **Watch on YouTube**: <https://youtu.be/xDfcqLv7XyI>
+
 ## Support matrix
 
 | Route | OS | Blender | Python | External requirement | Status |
