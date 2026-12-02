@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 id = "auroraview_blender"
-# Blender requires a semantic version. The Python distribution remains
-# 0.1.0.dev0; this installable development candidate is not a stable release.
+# Blender requires a semantic version. The Python distribution is
+# 0.1.0b1; native Web editor support remains a preview candidate.
 version = "0.1.0"
 name = "AuroraView Blender"
 tagline = "Native Blender panels and host scheduling for AuroraView tools"

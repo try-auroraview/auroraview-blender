@@ -6,10 +6,14 @@ modal input and GPU upload; there is no floating overlay or screenshot loop.
 
 ## Install and run
 
-1. Build `auroraview-offscreen`'s dependency-free wheel and portable runtime in
-   AuroraView Core. Its maintainer tools verify the publisher's Electron digest
-   and package a manifest covering runtime files and licensing notices.
-2. Build this extension with `--offscreen-wheel <wheel>` and verify with the same
+1. Acquire `auroraview-offscreen`'s dependency-free pure-Python wheel and
+   portable renderer bundle from
+   [`try-auroraview/auroraview-offscreen`](https://github.com/try-auroraview/auroraview-offscreen/releases)
+   (with verified `SHA256SUMS` and publisher notices), or build them from that
+   repository.
+2. Download the pre-bundled extension ZIP from
+   [`try-auroraview/auroraview-blender` Releases](https://github.com/try-auroraview/auroraview-blender/releases),
+   or build locally with `--offscreen-wheel <wheel>` and verify with the same
    argument. Blender's extension system installs that bundled wheel.
 3. Extract the portable runtime to a user-selected directory. Set **Renderer
    bundle** in AuroraView Blender preferences. No runtime download happens in

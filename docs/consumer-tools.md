@@ -8,17 +8,18 @@ methods and events here rather than after `open` returns.
 
 ## Prerequisites and limits
 
-Install the adapter and an explicitly reviewed, compatible Core build into the
-Python environment used by Blender, then install your own add-on separately.
-The [Core contract](core-compatibility.md) still has no declared compatible
-released wheel; this is a development-source example, not a ready-to-install
-native-certified release. Do not substitute the released Core 0.5.11 wheel.
+Install this adapter and `auroraview>=0.5.13` (which includes the merged
+[Core host contract](core-compatibility.md)) into the Python environment used by
+Blender, then install your own add-on separately. Do not substitute `0.5.11` or
+`0.5.12`. Note that while the Core contract is released in `auroraview>=0.5.13`,
+the Windows floating-window route (`BlenderSession`) still lacks live Windows GUI
+acceptance in Blender (Core GH-530).
 
-Only the existing experimental Windows floating-window route is available.
-Linux/macOS remain rejected. Native panel embedding is not implemented, and
-this hook does not change capabilities or enable the separate GTK experiment.
-There is no renderer, Core replacement, or product demo dependency in this
-consumer recipe.
+Only the existing experimental Windows floating-window route is available for
+`BlenderSession`. Linux/macOS remain rejected. For HTML inside a Blender editor
+area (`IMAGE_EDITOR`), use `open_editor(...)` in the [native Web editor route](native-web.md)
+instead. This hook does not enable the separate GTK experiment, and there is no
+product demo dependency in this consumer recipe.
 
 ## Minimal independent add-on
 

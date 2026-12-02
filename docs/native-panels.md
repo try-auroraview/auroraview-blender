@@ -47,11 +47,11 @@ panel. Failed removals retain ownership for a later cleanup retry.
 ## Rendering boundary
 
 Native tool panels can dock through Blender's sidebar. They render Blender
-controls. HTML/CSS/JavaScript pages still use the separate experimental Windows
-floating WebView route. A WebView cannot be placed inside `Panel.draw` using
-the supported Python layout API. HTML inside a Blender region would require a
-Core offscreen frame/input contract and a Blender GPU integration, which are
-not implemented here. Reparenting an OS window is not used.
+controls. `Panel.draw` itself does not embed a WebView surface, and floating OS
+windows (`BlenderSession`) remain an experimental Windows route. To dock an
+interactive HTML page inside a real Blender editor area (`IMAGE_EDITOR`), use
+the separate [native Web editor route](native-web.md) backed by
+`auroraview-offscreen`. Reparenting an OS window is not used.
 
 The generic Core bridge and native renderer stay in Core; Blender registration,
 panels, scheduler and lifecycle hooks stay in this repository. The older Core

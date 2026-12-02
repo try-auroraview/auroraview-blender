@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "auroraview-blender"
-version = "0.1.0.dev0"
-description = "Experimental Blender host scheduling and UI adapter for AuroraView Core"
+version = "0.1.0b1"
+description = "Blender host scheduling, native sidebar panels, and Web editor adapter for AuroraView"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
