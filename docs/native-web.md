@@ -40,7 +40,7 @@ work. Linux/macOS native Web editor integration is not implemented.
 import bpy
 import auroraview_blender
 
-# tools is the host's existing auroraview_dcc_mcp.ToolSet.
+# tools is the host's existing auroraview_mcp.ToolSet.
 # The host retains tools until its own add-on unloads.
 session = tools.borrow()
 auroraview_blender.open_editor(
@@ -55,12 +55,12 @@ if bpy.ops.auroraview.close_editors() != {"FINISHED"}:
 session.close()  # Caller-owned lease; the shared host service remains running.
 ```
 
-The optional published package is
-[`auroraview-dcc-mcp` 0.1.0 preview](https://github.com/try-auroraview/auroraview/releases/download/auroraview-dcc-mcp-v0.1.0-preview.2/auroraview_dcc_mcp-0.1.0-py3-none-any.whl),
-SHA256 `3965ce8cb67889b12dbf28efaf0fd2d93a26032e047d2b1fb7d5ba401eb72cd7`.
-The host supplies this wheel and its `jsonschema>=4,<5` dependencies; they are not
-bundled in the offscreen extension. Its public declarations are `Tool` and
-`ToolSet`. Tool calls and readback are synchronous, schema-validated JSON.
+The optional MCP companion package is
+[`try-auroraview/auroraview-mcp`](https://github.com/try-auroraview/auroraview-mcp)
+(providing `auroraview_mcp` alongside the `auroraview_dcc_mcp` compatibility shim
+and `jsonschema>=4,<5`). Install it with `pip install auroraview-blender[mcp]` or
+`auroraview-blender[all]`; it is not bundled inside the offscreen extension ZIP. Its public declarations are
+`Tool` and `ToolSet`. Tool calls and readback are synchronous, schema-validated JSON.
 Create tools, call them and deliver events on Blender's main thread using the
 host's existing dispatcher. Borrowing a session creates no server or event loop.
 If `session.close()` raises `CleanupError`, retry it even when `session.closed`

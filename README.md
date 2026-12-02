@@ -48,20 +48,30 @@ See [native Web editor setup](docs/native-web.md),
   `unregister_panel` on Blender's main thread. See [panel API](docs/native-panels.md).
 - **Docked HTML tools with your own backend**: call
   `open_editor(html=..., backend=session, events=(...))` with any public
-  `BackendSession` or `auroraview-dcc-mcp` `ToolSet` lease. View cleanup
-  releases its own subscriptions and requests without closing the borrowed
-  backend.
+  `BackendSession` or [`auroraview-mcp`](https://github.com/try-auroraview/auroraview-mcp)
+  `ToolSet` lease. View cleanup releases its own subscriptions and requests
+  without closing the borrowed backend.
 - **Standalone floating WebView (experimental)**: `BlenderSession` requires
   `auroraview>=0.5.13`; see [Core compatibility](docs/core-compatibility.md) and
   [consumer tools](docs/consumer-tools.md).
+- **AuroraView ecosystem dependencies**: Python packaging (`pyproject.toml`)
+  declares `auroraview>=0.5.13,<0.6` directly while keeping package imports lazy
+  until a Core `BlenderSession` window is opened; install `[offscreen]`, `[mcp]`,
+  or `[all]` extras for full docked + DCC-MCP development (`pip install auroraview-blender[all]`).
+  Blender Extension `.zip` builds continue to keep `blender_manifest.toml` free of
+  implicit runtime downloads.
+- **Vite + `@auroraview/sdk` Web Build showcase**: see
+  [examples/showcase](examples/showcase/README.md) for a React 19 + TypeScript +
+  Vite Web build consuming `@auroraview/sdk`, `@auroraview/agent-ui`,
+  `@xyflow/react`, `gsap`, and `dcc-mcp-blender` inside live Blender.
 
 ## For DCC-MCP / Agent integrators
 
-`auroraview_dcc_mcp.ToolSet.borrow()` supplies a synchronous `ToolSession`
-without creating a second server or event loop. Note that `dcc-mcp-core`
-`0.20.41` lacks public direct tool invocation and removable subscription APIs for
-arbitrary in-process tools; supply explicit `ToolSet` declarations, a public host
-adapter, or an existing MCP client. Private server fields are unsupported.
+`auroraview_mcp.ToolSet.borrow()` (and the `auroraview_dcc_mcp` compatibility
+shim) supplies a synchronous `ToolSession` without creating a second server or
+event loop, while `toolset.attach(server)` mounts the exact same schema-validated
+tools onto a running `dcc-mcp-blender` server. Private server fields remain
+unsupported.
 
 ## Source checks
 

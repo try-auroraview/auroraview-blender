@@ -1,0 +1,28 @@
+{
+  "name": "@auroraview/blender-neogrid-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "NeoGrid City procedural Blender UI powered by @auroraview/sdk, @xyflow/react, and @auroraview/agent-ui",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@auroraview/agent-ui": "^0.1.0",
+    "@auroraview/sdk": "^0.5.15",
+    "@xyflow/react": "^13.0.3",
+    "gsap": "^3.14.2",
+    "lucide-react": "^0.561.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.5.2",
+    "typescript": "^5.8.2",
+    "vite": "^6.3.5"
+  }
+}

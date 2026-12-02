@@ -9,13 +9,22 @@ description = "Blender host scheduling, native sidebar panels, and Web editor ad
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = []
+dependencies = [
+    "auroraview>=0.5.13,<0.6",
+]
 
 [project.urls]
 Repository = "https://github.com/try-auroraview/auroraview-blender"
 Issues = "https://github.com/try-auroraview/auroraview-blender/issues"
 
 [project.optional-dependencies]
+offscreen = ["auroraview-offscreen>=0.1.0,<0.2"]
+mcp = ["auroraview-mcp>=0.1.0,<0.2"]
+all = [
+    "auroraview>=0.5.13,<0.6",
+    "auroraview-offscreen>=0.1.0,<0.2",
+    "auroraview-mcp>=0.1.0,<0.2",
+]
 test = ["pytest>=8", "ruff>=0.11", "tomli>=2.2.1; python_version < '3.11'"]
 
 [tool.hatch.build.targets.wheel]
