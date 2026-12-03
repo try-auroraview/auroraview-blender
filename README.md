@@ -89,14 +89,12 @@ unsupported.
 ## Source checks
 
 ```powershell
-python -m unittest discover -s tests -v
-python -m ruff check src tests tools
-python -m ruff format --check src tests tools
-python -m build
-python tools/verify_wheel.py
-python tools/build_extension.py
-python tools/verify_extension.py
+vx just@1.59.0 source-check
 ```
+
+The recipe runs the source tests, lint and package checks using VX-managed
+Python and uv. CI also checks Python 3.10.22, 3.11.15 and 3.13.15; pass one of
+those versions after `source-check` to run the corresponding local lane.
 
 CI checks Python 3.10–3.13 and source/package equality. It does not certify live
 Blender rendering. Native input, lifecycle, performance and supported hosts need

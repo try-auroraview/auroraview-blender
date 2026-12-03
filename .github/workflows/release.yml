@@ -25,23 +25,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: loonghao/vx@debe4f035713d28366ec0c322e0b87de2a25d2f2 # v0.9.34
         with:
-          python-version: '3.12'
-      - run: python -m pip install build==1.2.2 hatchling==1.27.0 ruff==0.16.10
-      - name: Run unit tests and lint
-        run: |
-          python -m unittest discover -s tests -v
-          python -m ruff check src tests tools
-          python -m ruff format --check src tests tools
-      - name: Build and verify Python distributions
-        run: |
-          python -m build --no-isolation
-          python tools/verify_wheel.py
-      - name: Build and verify pure-native Blender extension ZIP
-        run: |
-          python tools/build_extension.py
-          python tools/verify_extension.py
+          version: '0.9.34'
+          cache: false
+      - name: Check and build source packages
+        run: vx just@1.59.0 source-check 3.12.16
       - name: Build and verify Web-editor extension ZIP
         env:
           INPUT_WHEEL_URL: ${{ inputs.offscreen_wheel_url }}
@@ -53,20 +42,20 @@ jobs:
             WHEEL_URL="$INPUT_WHEEL_URL"
             WHEEL_SHA256="$INPUT_WHEEL_SHA256"
           else
-            WHEEL_URL=$(python -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['url'])")
-            WHEEL_SHA256=$(python -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['sha256'])")
+            WHEEL_URL=$(vx python@3.12.16 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['url'])")
+            WHEEL_SHA256=$(vx python@3.12.16 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['sha256'])")
           fi
           mkdir -p .tmp-offscreen
           wheel_name="${WHEEL_URL##*/}"
           curl -fsSL --retry 3 --retry-delay 2 -o ".tmp-offscreen/$wheel_name" "$WHEEL_URL"
           echo "$WHEEL_SHA256  .tmp-offscreen/$wheel_name" | sha256sum --check --status
-          ext_ver=$(python -c "import tomllib; print(tomllib.loads(open('blender_manifest.toml', 'rb').read().decode())['version'])")
+          ext_ver=$(vx python@3.12.16 -c "import tomllib; print(tomllib.loads(open('blender_manifest.toml', 'rb').read().decode())['version'])")
           out_zip="dist/auroraview_blender-${ext_ver}-with-offscreen.zip"
-          python tools/build_extension.py --output "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
-          python tools/verify_extension.py "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+          vx python@3.12.16 tools/build_extension.py --output "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+          vx python@3.12.16 tools/verify_extension.py "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
       - name: Generate SHA256SUMS
         working-directory: dist
-        run: sha256sum * > SHA256SUMS
+        run: sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: auroraview-blender-release
