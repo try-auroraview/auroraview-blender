@@ -33,6 +33,7 @@ __all__ = [
     "unregister_panel",
     "open_editor",
     "get_agent_adapter",
+    "watch_scene",
 ]
 
 _session = None
@@ -43,6 +44,16 @@ _panels = None
 _registered = False
 _docking = None
 _finalizing = False
+
+
+def watch_scene(event, callback):
+    """Subscribe an owner-thread callback; disconnect on file load or unregister."""
+    from .runtime import require_main_thread
+
+    require_main_thread()
+    if not _registered:
+        raise RuntimeError("Register AuroraView Blender before watching scene events")
+    return _session.events.watch(event, callback)
 
 
 def open_editor(context=None, *, split=True, html=None, url=None, backend=None, events=()):

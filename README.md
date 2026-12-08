@@ -1,5 +1,37 @@
 # AuroraView Blender
 
+## Host sync and scene signals
+
+The timer/queue lives in `scheduler.py`; `runtime.py` owns host sessions and
+Core view references. `scene_events.py` owns only Blender's native hooks.
+Core continues to own the signal transport, RPC, renderer and view lifecycle.
+
+```python
+import auroraview_blender as addon
+
+addon.register()
+disconnect = addon.watch_scene("frame_change_post", lambda payload: print(payload))
+# Also supported: depsgraph_update_post. Forward payloads with view.emit(...).
+disconnect()
+```
+
+Subscriptions run synchronously on Blender's owner thread. Disconnect removes
+only its receiver, and unregister/file reload disposes owned hooks. Other
+add-ons' callbacks remain intact; stale callbacks cannot deliver after close.
+
+CI verifies official SHA256-pinned Blender 4.5.13 and 5.2.1 distributions.
+Background checks use the candidate wheel and pinned source Core to exercise
+real scene reads, native frame events, Core Signal once/disconnect, and cleanup.
+A separate software-display run verifies worker-to-owner timer delivery,
+queue cancellation and rejection of dispatchers from a previous session.
+These checks create no WebView and do not certify rendered browser support.
+
+Run the background gate with an existing Blender executable:
+
+```sh
+vx just@1.59.0 native-check /path/to/blender --wheel dist/auroraview_blender-0.1.0b1-py3-none-any.whl --core /path/to/core --version 5.2 --report native-background.json
+```
+
 Blender host adapter for [AuroraView](https://github.com/try-auroraview/auroraview).
 It provides Blender-native sidebar panels (`Blender 4.2+`, zero external
 dependencies) and an optional interactive HTML editor (`open_editor`) docked

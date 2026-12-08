@@ -28,3 +28,56 @@ jobs:
         with:
           name: experimental-source-package
           path: dist/*
+
+  native:
+    name: Blender ${{ matrix.version }} Sync and Signal
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '4.5.13'
+            sha256: da4e69b06b75b9e642d106496c50e7e240218b411d2f6e18271c1d1d819cef91
+          - version: '5.2.1'
+            sha256: a31f524fa99a527d3d52b7f5aaa68c34e1a19d5a1c9473f79c5cc610fd5b10e9
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: try-auroraview/auroraview
+          ref: 08a18735741cd83d8e23d522a78e2c70a67d7b97
+          path: .core-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: experimental-source-package
+          path: dist
+      - uses: loonghao/vx@debe4f035713d28366ec0c322e0b87de2a25d2f2
+        with:
+          version: '0.9.34'
+          cache: false
+      - name: Prepare the real host and software display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb libxi6 libxrender1 libgl1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6
+          vx python tools/download_blender.py --version '${{ matrix.version }}' --sha256 '${{ matrix.sha256 }}' --destination "$RUNNER_TEMP"
+      - name: Native background scene sync and signal lifecycle
+        run: >-
+          vx just@1.59.0 native-check "$RUNNER_TEMP/blender-${{ matrix.version }}-linux-x64/blender"
+          --wheel dist/auroraview_blender-0.1.0b1-py3-none-any.whl
+          --core .core-source --version '${{ matrix.version }}' --report native-background.json
+      - name: Native timer delivery and stale callback rejection
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: >-
+          xvfb-run -a vx just@1.59.0 native-check "$RUNNER_TEMP/blender-${{ matrix.version }}-linux-x64/blender"
+          --wheel dist/auroraview_blender-0.1.0b1-py3-none-any.whl
+          --core .core-source --version '${{ matrix.version }}' --gui --report native-timer.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: blender-${{ matrix.version }}-native-host
+          path: native-*.json
+          if-no-files-found: error

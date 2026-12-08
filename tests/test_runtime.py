@@ -158,7 +158,7 @@ class SchedulerTests(unittest.TestCase):
         self.scheduler.submit(lambda: 1 / 0)
         called = []
         self.scheduler.submit(lambda: called.append(True))
-        with self.assertLogs("auroraview_blender.runtime", level="ERROR"):
+        with self.assertLogs("auroraview_blender.scheduler", level="ERROR"):
             self.bpy.app.timers.tick()
         self.assertEqual(called, [True])
         self.assertIn("zero", self.scheduler.last_error)
