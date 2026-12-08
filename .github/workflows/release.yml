@@ -30,7 +30,7 @@ jobs:
           version: '0.9.34'
           cache: false
       - name: Check and build source packages
-        run: vx just@1.59.0 source-check 3.12.16
+        run: vx just@1.59.0 source-check 3.12.15
       - name: Build and verify Web-editor extension ZIP
         env:
           INPUT_WHEEL_URL: ${{ inputs.offscreen_wheel_url }}
@@ -42,17 +42,17 @@ jobs:
             WHEEL_URL="$INPUT_WHEEL_URL"
             WHEEL_SHA256="$INPUT_WHEEL_SHA256"
           else
-            WHEEL_URL=$(vx python@3.12.16 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['url'])")
-            WHEEL_SHA256=$(vx python@3.12.16 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['sha256'])")
+            WHEEL_URL=$(vx python@3.12.15 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['url'])")
+            WHEEL_SHA256=$(vx python@3.12.15 -c "import json; print(json.load(open('.auroraview-offscreen-lock.json', encoding='utf-8'))['wheel']['sha256'])")
           fi
           mkdir -p .tmp-offscreen
           wheel_name="${WHEEL_URL##*/}"
           curl -fsSL --retry 3 --retry-delay 2 -o ".tmp-offscreen/$wheel_name" "$WHEEL_URL"
           echo "$WHEEL_SHA256  .tmp-offscreen/$wheel_name" | sha256sum --check --status
-          ext_ver=$(vx python@3.12.16 -c "import tomllib; print(tomllib.loads(open('blender_manifest.toml', 'rb').read().decode())['version'])")
+          ext_ver=$(vx python@3.12.15 -c "import tomllib; print(tomllib.loads(open('blender_manifest.toml', 'rb').read().decode())['version'])")
           out_zip="dist/auroraview_blender-${ext_ver}-with-offscreen.zip"
-          vx python@3.12.16 tools/build_extension.py --output "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
-          vx python@3.12.16 tools/verify_extension.py "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+          vx python@3.12.15 tools/build_extension.py --output "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
+          vx python@3.12.15 tools/verify_extension.py "$out_zip" --offscreen-wheel ".tmp-offscreen/$wheel_name"
       - name: Generate SHA256SUMS
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS

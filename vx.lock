@@ -4,7 +4,7 @@
 version = 2
 
 [metadata]
-generated_at = "2026-12-03T09:24:15Z"
+generated_at = "2026-12-08T17:03:20Z"
 vx_version = "0.9.34"
 platform = "x86_64-pc-windows-msvc"
 
@@ -24,18 +24,18 @@ windows-arm64 = "https://github.com/casey/just/releases/download/1.59.0/just-1.5
 windows-x64 = "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-pc-windows-msvc.zip"
 
 [tools.python]
-version = "3.12.16"
+version = "3.12.15"
 source = "python"
-resolved_from = "3.12.16"
+resolved_from = "3.12.15"
 ecosystem = "python"
-download_url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+download_url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 
 [tools.python.platform_urls]
-darwin-arm64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-aarch64-apple-darwin-install_only_stripped.tar.gz"
-darwin-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-apple-darwin-install_only_stripped.tar.gz"
-linux-arm64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
-linux-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
-windows-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+darwin-arm64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-aarch64-apple-darwin-install_only_stripped.tar.gz"
+darwin-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-apple-darwin-install_only_stripped.tar.gz"
+linux-arm64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+linux-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+windows-x64 = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
 
 [tools.python.metadata]
 lts = "true"
