@@ -88,6 +88,26 @@ unsupported.
 
 ## Source checks
 
+## Retained window hooks
+
+Core builds exposing the retained-host API can use Blender-owned timers and
+exit callbacks without registering another renderer or event loop:
+
+```python
+from auroraview import RetainedWindow
+from auroraview_blender.retained import get_retained_host
+
+window = RetainedWindow(view, host=get_retained_host())
+window.show()
+```
+
+The provider is shared by retained views. Core can also discover it lazily when
+this package is installed. Importing the provider does not import `bpy` or
+AuroraView; host calls stay on Blender's main thread. Older Core builds retain
+their existing behavior.
+
+## Source checks
+
 ```powershell
 vx just@1.59.0 source-check
 ```
