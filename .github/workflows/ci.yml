@@ -62,18 +62,18 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y xvfb libxi6 libxrender1 libgl1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6
-          vx python tools/download_blender.py --version '${{ matrix.version }}' --sha256 '${{ matrix.sha256 }}' --destination "$RUNNER_TEMP"
+          vx uv run --no-project --python 3.11.15 python tools/download_blender.py --version '${{ matrix.version }}' --sha256 '${{ matrix.sha256 }}' --destination "$RUNNER_TEMP"
       - name: Native background scene sync and signal lifecycle
         run: >-
           vx just@1.59.0 native-check "$RUNNER_TEMP/blender-${{ matrix.version }}-linux-x64/blender"
-          --wheel dist/auroraview_blender-0.1.0b1-py3-none-any.whl
+          --wheel dist/auroraview_blender-*.whl
           --core .core-source --version '${{ matrix.version }}' --report native-background.json
       - name: Native timer delivery and stale callback rejection
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: >-
           xvfb-run -a vx just@1.59.0 native-check "$RUNNER_TEMP/blender-${{ matrix.version }}-linux-x64/blender"
-          --wheel dist/auroraview_blender-0.1.0b1-py3-none-any.whl
+          --wheel dist/auroraview_blender-*.whl
           --core .core-source --version '${{ matrix.version }}' --gui --report native-timer.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
