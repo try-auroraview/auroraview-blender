@@ -86,8 +86,6 @@ event loop, while `toolset.attach(server)` mounts the exact same schema-validate
 tools onto a running `dcc-mcp-blender` server. Private server fields remain
 unsupported.
 
-## Source checks
-
 ## Retained window hooks
 
 Core builds exposing the retained-host API can use Blender-owned timers and
