@@ -13,6 +13,27 @@ package owns process transport and the hidden Chromium renderer, reusing
 AuroraView's existing SDK bridge without a second backend server, event loop or
 implicit dependency download.
 
+## Add-on owned editors
+
+Use `DockSession` from `auroraview_blender.docking` with your existing
+`BlenderSession.scheduler` to own a packaged editor. Register the class
+returned by `editor_input_class("my_tool", lambda: dock, bpy=bpy)` once.
+Pass `bpy.ops.my_tool.surface_input` as the session's `input_operator`.
+This keeps modal input bound to your manager even when other add-ons use
+AuroraView. Stop the session before unregistering the class.
+
+Call `packaged_renderer(context)` to check the selected portable runtime
+before requesting a split, then pass its result as `renderer_factory` when
+constructing `DockSession`. Packaged editors require
+`auroraview-offscreen` with the verified package contract
+(`RendererProcess.create(..., package=...)` and `helper/package.cjs`);
+`v0.1.0` from the release lock predates it, so a newer runtime is needed.
+Then use `dock.open(context, package=descriptor, backend=backend)` with
+an explicit public backend (the caller retains ownership of it).
+Each packaged editor needs its own session and cannot share the backend
+with URL or HTML surfaces. Stale surface generations are discarded
+before any backend method is invoked.
+
 ## Showcase
 
 Real-machine recording in **Blender 5.1.1** (Windows x64) running

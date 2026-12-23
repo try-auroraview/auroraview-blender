@@ -47,14 +47,35 @@ def docking_capabilities(context=None):
     }
 
 
+def packaged_renderer(context):
+    """Resolve the opted-in renderer and verify package support before changing any area."""
+    report = docking_capabilities(context)
+    if not report["route_available"]:
+        raise RuntimeError(report["reason"])
+    from auroraview_offscreen import RendererProcess, resolve_bundle
+
+    executable, helper = resolve_bundle(bundle_path(context))
+    if (
+        "package" not in inspect.signature(RendererProcess.create).parameters
+        or not (helper / "package.cjs").is_file()
+    ):
+        raise RuntimeError("The selected offscreen runtime does not support packaged editors")
+    # Cold-start Electron in a fresh profile before the host sends any package input.
+    # Polling remains nonblocking on the Blender owner thread.
+    return lambda: RendererProcess(executable, helper, startup_timeout=180)
+
+
 class DockSession:
     """Own a lazy renderer and native surfaces; Blender remains the event-loop owner."""
 
-    def __init__(self, bpy, scheduler, *, renderer_factory=None, manager_factory=None):
+    def __init__(
+        self, bpy, scheduler, *, renderer_factory=None, manager_factory=None, input_operator=None
+    ):
         self.bpy, self.scheduler = bpy, scheduler
         self.adapter = BlenderSceneAdapter(bpy)
         self.manager = None
         self._renderer_factory, self._manager_factory = renderer_factory, manager_factory
+        self._input_operator = input_operator
         self._last_scene = None
         self._next_scene_poll = 0.0
         self.last_error = None
@@ -62,6 +83,7 @@ class DockSession:
         self._backend_generation = 0
         self._connections = []
         self._pending = []
+        self._packaged = False
 
     def _bind_backend(self, backend, events):
         if backend is self._backend:
@@ -118,10 +140,18 @@ class DockSession:
         executable, helper = resolve_bundle(root)
         return lambda: RendererProcess(executable, helper)
 
-    def open(self, context, *, split=True, html=None, url=None, backend=None, events=()):
+    def open(
+        self, context, *, split=True, html=None, url=None, package=None, backend=None, events=()
+    ):
         require_main_thread()
         if not self.scheduler.running:
             raise RuntimeError("Register AuroraView Blender before opening a native editor")
+        if self._packaged or (package is not None and self.manager is not None):
+            raise RuntimeError("Packaged editors require their own dock session")
+        if package is not None and (
+            not isinstance(package, dict) or html is not None or url is not None or backend is None
+        ):
+            raise ValueError("Supply a package and an explicit backend without HTML or URL")
         if backend is not None:
             self._bind_backend(backend, events)
         try:
@@ -129,8 +159,21 @@ class DockSession:
                 from .surfaces import NativeSurfaceManager
 
                 factory = self._manager_factory or NativeSurfaceManager
-                self.manager = factory(self.bpy, self._factory(), on_message=self._message)
+                options = (
+                    {} if self._input_operator is None else {"input_operator": self._input_operator}
+                )
+                renderer_factory = (
+                    self._factory()
+                    if package is None
+                    else (self._renderer_factory or packaged_renderer(self.bpy.context))
+                )
+                self.manager = factory(
+                    self.bpy, renderer_factory, on_message=self._message, **options
+                )
+                self._packaged = package is not None
                 self.scheduler.add_pump(self.tick)
+            if package is not None:
+                return self.manager.open(context, split=split, package=package)
             return self.manager.open(
                 context, split=split, html=HTML if html is None and url is None else html, url=url
             )
@@ -148,6 +191,9 @@ class DockSession:
             return
         manager = self.manager
         if manager is None:
+            return
+        surface = manager.surfaces.get(message["surface_id"])
+        if surface is None or surface.generation != message["generation"]:
             return
         try:
             if len(self._pending) >= 32:
@@ -277,5 +323,6 @@ class DockSession:
                 errors[0] if errors else None
             )
         if self.manager is None:
+            self._packaged = False
             self._backend = None  # Borrowed runtime/session remains owned by its caller.
         self._last_scene = None

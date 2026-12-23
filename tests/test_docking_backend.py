@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from auroraview_blender.docking import DockSession
+from auroraview_blender.docking import DockSession, packaged_renderer
 
 
 class DockBackendTests(unittest.TestCase):
@@ -34,6 +34,175 @@ class DockBackendTests(unittest.TestCase):
     def bind(self, backend, events=()):
         self.session._bind_backend(backend, events)
         self.session.manager = self.manager
+
+    def test_packaged_renderer_verifies_route_bundle_and_package_contract(self):
+        from unittest.mock import patch
+
+        class PackageRuntime:
+            def __init__(self, executable, helper, *, startup_timeout=60):
+                self.executable = executable
+                self.helper = helper
+                self.startup_timeout = startup_timeout
+
+            create = staticmethod(
+                lambda executable, helper, *, package=None, startup_timeout=180: (
+                    executable,
+                    helper,
+                    package,
+                    startup_timeout,
+                )
+            )
+
+        class LegacyRuntime:
+            create = staticmethod(
+                lambda executable, helper, *, startup_timeout=60: (
+                    executable,
+                    helper,
+                    startup_timeout,
+                )
+            )
+
+        runtime = SimpleNamespace(RendererProcess=PackageRuntime, resolve_bundle=Mock())
+        bundle = Path("runtime") / "bundle"
+        helper = Path("runtime") / "helper"
+        context = SimpleNamespace(
+            preferences=SimpleNamespace(
+                addons={
+                    "auroraview_blender": SimpleNamespace(
+                        preferences=SimpleNamespace(renderer_bundle=str(bundle))
+                    )
+                }
+            )
+        )
+
+        with (
+            patch(
+                "auroraview_blender.docking.docking_capabilities",
+                return_value={
+                    "route_available": False,
+                    "reason": "Select a verified renderer bundle",
+                },
+            ) as capabilities,
+            patch.dict(sys.modules, {"auroraview_offscreen": runtime}),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Select a verified renderer bundle"):
+                packaged_renderer(context)
+            capabilities.assert_called_once_with(context)
+            runtime.resolve_bundle.assert_not_called()
+
+        runtime.resolve_bundle.return_value = (bundle, helper)
+        with (
+            patch(
+                "auroraview_blender.docking.docking_capabilities",
+                return_value={
+                    "route_available": True,
+                    "reason": "Ready",
+                },
+            ),
+            patch.dict(sys.modules, {"auroraview_offscreen": runtime}),
+        ):
+            with patch.object(Path, "is_file", return_value=False):
+                runtime.RendererProcess = PackageRuntime
+                with self.assertRaisesRegex(RuntimeError, "does not support packaged editors"):
+                    packaged_renderer(context)
+            with patch.object(Path, "is_file", return_value=True):
+                runtime.RendererProcess = LegacyRuntime
+                with self.assertRaisesRegex(RuntimeError, "does not support packaged editors"):
+                    packaged_renderer(context)
+                runtime.RendererProcess = PackageRuntime
+                factory = packaged_renderer(context)
+                renderer = factory()
+                self.assertEqual(renderer.startup_timeout, 180)
+                self.assertEqual((renderer.executable, renderer.helper), (bundle, helper))
+                runtime.resolve_bundle.assert_called_with(bundle)
+
+    def test_other_documents_cannot_use_a_packaged_backend(self):
+        manager = self.manager
+        session = DockSession(
+            SimpleNamespace(),
+            self.scheduler,
+            renderer_factory=Mock(),
+            manager_factory=Mock(return_value=manager),
+        )
+        package = {"document": "<main></main>"}
+        context = object()
+        backend = Mock()
+        session.open(context, package=package, backend=backend)
+        manager.open.assert_called_once_with(context, split=True, package=package)
+        with self.assertRaisesRegex(RuntimeError, "own dock session"):
+            session.open(context, url="https://example.invalid")
+        with self.assertRaisesRegex(RuntimeError, "own dock session"):
+            session.open(context, package=package, backend=backend)
+        manager.open.assert_called_once()
+        backend.call.assert_not_called()
+
+    def test_mixed_sources_cannot_split_the_workspace(self):
+        manager = Mock()
+        session = DockSession(
+            SimpleNamespace(), self.scheduler, renderer_factory=Mock(), manager_factory=manager
+        )
+        for options in ({"html": "other"}, {"url": "file:///other"}):
+            with self.assertRaises(ValueError):
+                session.open(object(), package={}, backend=Mock(), **options)
+        with self.assertRaises(ValueError):
+            session.open(object(), package={})
+        manager.assert_not_called()
+
+    def test_separate_addon_routes_input_only_to_its_own_live_manager(self):
+        from auroraview_blender import editor_input_class
+
+        bpy = SimpleNamespace(types=SimpleNamespace(Operator=object))
+        current = [None]
+        cls = editor_input_class("review_tool", lambda: current[0], bpy=bpy)
+        self.assertEqual(cls.bl_idname, "review_tool.surface_input")
+        self.assertEqual(cls.__name__, "REVIEW_TOOL_OT_surface_input")
+        context = Mock()
+        context.window.as_pointer.return_value = 47
+        handler = cls()
+        self.assertEqual(handler.invoke(context, None), {"CANCELLED"})
+        operator = Mock()
+        factory = Mock(return_value=self.manager)
+        current[0] = DockSession(
+            bpy,
+            self.scheduler,
+            manager_factory=factory,
+            renderer_factory=Mock(),
+            input_operator=operator,
+        )
+        current[0].open(context, package={"document": "test"}, backend=Mock())
+        self.assertIs(factory.call_args.kwargs["input_operator"], operator)
+        self.assertEqual(handler.invoke(context, None), {"RUNNING_MODAL"})
+        context.window_manager.modal_handler_add.assert_called_once_with(handler)
+        current[0] = Mock()
+        self.assertEqual(handler.modal(context, object()), {"CANCELLED"})
+        current[0].manager.handle_event.assert_not_called()
+        self.manager.handle_event.assert_not_called()
+        with self.assertRaises(ValueError):
+            editor_input_class("bad.namespace", lambda: None, bpy=bpy)
+
+    def test_failed_package_resolution_releases_borrowed_backend_without_splitting(self):
+        from unittest.mock import patch
+
+        factory = Mock()
+        host = SimpleNamespace(context=object())
+        dock = DockSession(host, self.scheduler, manager_factory=factory)
+        backend = Mock()
+        with patch("auroraview_blender.docking.packaged_renderer", side_effect=RuntimeError("old")):
+            with self.assertRaisesRegex(RuntimeError, "old"):
+                dock.open(host.context, package={"document": "test"}, backend=backend)
+        self.assertIsNone(dock.manager)
+        self.assertIsNone(dock._backend)
+        self.assertFalse(dock._packaged)
+        factory.assert_not_called()
+        backend.close.assert_not_called()
+
+    def test_stale_call_is_rejected_before_invoking_the_backend(self):
+        backend = Mock()
+        self.bind(backend)
+        self.session._message(dict(self.message, generation=9))
+        self.session._message(dict(self.message, surface_id="unrelated"))
+        backend.call.assert_not_called()
+        self.renderer.call_result.assert_not_called()
 
     def test_existing_public_result_preserved_and_backend_never_stopped(self):
         result = {"content": [{"type": "text", "text": "ok"}], "isError": False}
