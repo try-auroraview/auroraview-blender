@@ -591,11 +591,12 @@ def operator_classes(
     """Root add-on owns registration; modal handlers stay bound to one manager/window."""
     import re
 
-    root_registered = bpy is None or bpy is sys.modules.get("bpy") or namespace is None
-    namespace = namespace or ("auroraview" if root_registered else None)
-    if namespace is None or (
-        not root_registered
-        and (not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", namespace) or namespace == "auroraview")
+    if namespace is None:
+        namespace = "auroraview"
+    elif (
+        not isinstance(namespace, str)
+        or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", namespace)
+        or namespace == "auroraview"
     ):
         raise ValueError("Invalid Blender operator namespace")
     if bpy is None:

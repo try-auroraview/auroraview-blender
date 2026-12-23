@@ -101,6 +101,10 @@ class DockBackendTests(unittest.TestCase):
             ),
             patch.dict(sys.modules, {"auroraview_offscreen": runtime}),
         ):
+            with patch.object(Path, "is_file", return_value=False):
+                runtime.RendererProcess = PackageRuntime
+                with self.assertRaisesRegex(RuntimeError, "does not support packaged editors"):
+                    packaged_renderer(context)
             with patch.object(Path, "is_file", return_value=True):
                 runtime.RendererProcess = LegacyRuntime
                 with self.assertRaisesRegex(RuntimeError, "does not support packaged editors"):

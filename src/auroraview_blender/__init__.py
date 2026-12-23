@@ -59,6 +59,8 @@ def watch_scene(event, callback):
 
 def editor_input_class(namespace, session_getter, *, bpy=None):
     """Create an add-on-owned input operator for its own borrowed-scheduler DockSession."""
+    if not isinstance(namespace, str) or not namespace:
+        raise ValueError("Invalid Blender operator namespace")
     from .surfaces import operator_classes
 
     def manager():

@@ -717,6 +717,8 @@ class NativeSurfaceTests(unittest.TestCase):
             manager.stop(force=True)
 
     def test_root_operator_namespace_is_reserved_for_the_root_addon(self):
+        from auroraview_blender import editor_input_class
+
         with self.assertRaisesRegex(ValueError, "Invalid Blender operator namespace"):
             operator_classes(lambda: self.manager, bpy=self.host.bpy, namespace="auroraview")
         bpy = SimpleNamespace(types=SimpleNamespace(Operator=object))
@@ -724,6 +726,27 @@ class NativeSurfaceTests(unittest.TestCase):
             operator_classes(lambda: None, bpy=bpy, namespace="my_tool")[0].bl_idname,
             "my_tool.surface_input",
         )
+        for real_bpy in (self.host.bpy, sys.modules.get("bpy")):
+            if real_bpy is None:
+                continue
+            with patch.dict(sys.modules, {"bpy": real_bpy}):
+                for invalid in ("auroraview", "bad.namespace", "", None):
+                    with self.assertRaisesRegex(ValueError, "Invalid Blender operator namespace"):
+                        editor_input_class(invalid, lambda: None, bpy=real_bpy)
+                for invalid in ("auroraview", "bad.namespace", ""):
+                    with self.assertRaisesRegex(ValueError, "Invalid Blender operator namespace"):
+                        operator_classes(lambda: None, bpy=real_bpy, namespace=invalid)
+                self.assertEqual(
+                    editor_input_class("review_tool", lambda: None, bpy=real_bpy).bl_idname,
+                    "review_tool.surface_input",
+                )
+        with patch.dict(sys.modules, {"bpy": self.host.bpy}):
+            self.assertEqual(
+                operator_classes(lambda: None)[0].bl_idname, "auroraview.surface_input"
+            )
+            for invalid in ("auroraview", "bad.namespace", "", None):
+                with self.assertRaisesRegex(ValueError, "Invalid Blender operator namespace"):
+                    editor_input_class(invalid, lambda: None)
 
     def test_open_rolls_back_if_modal_operator_or_renderer_create_fails(self):
         self.host.bpy.ops.auroraview.surface_input.return_value = {"CANCELLED"}
