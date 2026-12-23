@@ -32,6 +32,7 @@ __all__ = [
     "register_panel",
     "unregister_panel",
     "open_editor",
+    "editor_input_class",
     "get_agent_adapter",
     "watch_scene",
 ]
@@ -56,7 +57,20 @@ def watch_scene(event, callback):
     return _session.events.watch(event, callback)
 
 
-def open_editor(context=None, *, split=True, html=None, url=None, backend=None, events=()):
+def editor_input_class(namespace, session_getter, *, bpy=None):
+    """Create an add-on-owned input operator for its own borrowed-scheduler DockSession."""
+    from .surfaces import operator_classes
+
+    def manager():
+        session = session_getter()
+        return session.manager if session is not None else None
+
+    return operator_classes(manager, bpy=bpy, namespace=namespace)[0]
+
+
+def open_editor(
+    context=None, *, split=True, html=None, url=None, package=None, backend=None, events=()
+):
     """Mount HTML; an optional public BackendSession remains borrowed from its caller."""
     from .runtime import require_main_thread
 
@@ -70,6 +84,7 @@ def open_editor(context=None, *, split=True, html=None, url=None, backend=None, 
         url=url,
         backend=backend,
         events=events,
+        **({"package": package} if package is not None else {}),
     )
 
 

@@ -35,6 +35,94 @@ class DockBackendTests(unittest.TestCase):
         self.session._bind_backend(backend, events)
         self.session.manager = self.manager
 
+    def test_other_documents_cannot_use_a_packaged_backend(self):
+        manager = self.manager
+        session = DockSession(
+            SimpleNamespace(),
+            self.scheduler,
+            renderer_factory=Mock(),
+            manager_factory=Mock(return_value=manager),
+        )
+        package = {"document": "<main></main>"}
+        context = object()
+        backend = Mock()
+        session.open(context, package=package, backend=backend)
+        manager.open.assert_called_once_with(context, split=True, package=package)
+        with self.assertRaisesRegex(RuntimeError, "own dock session"):
+            session.open(context, url="https://example.invalid")
+        with self.assertRaisesRegex(RuntimeError, "own dock session"):
+            session.open(context, package=package, backend=backend)
+        manager.open.assert_called_once()
+        backend.call.assert_not_called()
+
+    def test_mixed_sources_cannot_split_the_workspace(self):
+        manager = Mock()
+        session = DockSession(
+            SimpleNamespace(), self.scheduler, renderer_factory=Mock(), manager_factory=manager
+        )
+        for options in ({"html": "other"}, {"url": "file:///other"}):
+            with self.assertRaises(ValueError):
+                session.open(object(), package={}, backend=Mock(), **options)
+        with self.assertRaises(ValueError):
+            session.open(object(), package={})
+        manager.assert_not_called()
+
+    def test_separate_addon_routes_input_only_to_its_own_live_manager(self):
+        from auroraview_blender import editor_input_class
+
+        bpy = SimpleNamespace(types=SimpleNamespace(Operator=object))
+        current = [None]
+        cls = editor_input_class("review_tool", lambda: current[0], bpy=bpy)
+        self.assertEqual(cls.bl_idname, "review_tool.surface_input")
+        self.assertEqual(cls.__name__, "REVIEW_TOOL_OT_surface_input")
+        context = Mock()
+        context.window.as_pointer.return_value = 47
+        handler = cls()
+        self.assertEqual(handler.invoke(context, None), {"CANCELLED"})
+        operator = Mock()
+        factory = Mock(return_value=self.manager)
+        current[0] = DockSession(
+            bpy,
+            self.scheduler,
+            manager_factory=factory,
+            renderer_factory=Mock(),
+            input_operator=operator,
+        )
+        current[0].open(context, package={"document": "test"}, backend=Mock())
+        self.assertIs(factory.call_args.kwargs["input_operator"], operator)
+        self.assertEqual(handler.invoke(context, None), {"RUNNING_MODAL"})
+        context.window_manager.modal_handler_add.assert_called_once_with(handler)
+        current[0] = Mock()
+        self.assertEqual(handler.modal(context, object()), {"CANCELLED"})
+        current[0].manager.handle_event.assert_not_called()
+        self.manager.handle_event.assert_not_called()
+        with self.assertRaises(ValueError):
+            editor_input_class("bad.namespace", lambda: None, bpy=bpy)
+
+    def test_failed_package_resolution_releases_borrowed_backend_without_splitting(self):
+        from unittest.mock import patch
+
+        factory = Mock()
+        host = SimpleNamespace(context=object())
+        dock = DockSession(host, self.scheduler, manager_factory=factory)
+        backend = Mock()
+        with patch("auroraview_blender.docking.packaged_renderer", side_effect=RuntimeError("old")):
+            with self.assertRaisesRegex(RuntimeError, "old"):
+                dock.open(host.context, package={"document": "test"}, backend=backend)
+        self.assertIsNone(dock.manager)
+        self.assertIsNone(dock._backend)
+        self.assertFalse(dock._packaged)
+        factory.assert_not_called()
+        backend.close.assert_not_called()
+
+    def test_stale_call_is_rejected_before_invoking_the_backend(self):
+        backend = Mock()
+        self.bind(backend)
+        self.session._message(dict(self.message, generation=9))
+        self.session._message(dict(self.message, surface_id="unrelated"))
+        backend.call.assert_not_called()
+        self.renderer.call_result.assert_not_called()
+
     def test_existing_public_result_preserved_and_backend_never_stopped(self):
         result = {"content": [{"type": "text", "text": "ok"}], "isError": False}
         backend = Mock(call=Mock(return_value=result))

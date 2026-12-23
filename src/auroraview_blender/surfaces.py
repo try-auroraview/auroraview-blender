@@ -83,10 +83,12 @@ class NativeSurfaceManager:
         renderer_factory: Callable[[], Any],
         *,
         on_message: Callable[[dict[str, Any]], None] | None = None,
+        input_operator: Callable[[str], set[str]] | None = None,
     ):
         self.bpy = bpy
         self._factory = renderer_factory
         self._on_message = on_message
+        self._input_operator = input_operator
         self._client: Any = None
         self._closing: list[Any] = []
         self._surfaces: dict[str, _Surface] = {}
@@ -168,7 +170,13 @@ class NativeSurfaceManager:
         return None
 
     def open(
-        self, context: Any, *, split: bool = True, html: str | None = None, url: str | None = None
+        self,
+        context: Any,
+        *,
+        split: bool = True,
+        html: str | None = None,
+        url: str | None = None,
+        package: dict[str, Any] | None = None,
     ) -> str:
         _main()
         if not surface_capabilities()["native_offscreen_surface"]:
@@ -179,8 +187,10 @@ class NativeSurfaceManager:
             raise RuntimeError("Surface manager is stopping")
         if len(self._surfaces) >= MAX_SURFACES:
             raise RuntimeError("Too many native surfaces")
-        if (html is None) == (url is None):
-            raise ValueError("Supply exactly one of html or url")
+        if sum(value is not None for value in (html, url, package)) != 1:
+            raise ValueError("Supply exactly one of html, url or package")
+        if package is not None and not isinstance(package, dict):
+            raise ValueError("Expected a packaged editor descriptor")
         window, area = context.window, context.area
         if window is None or area is None:
             raise RuntimeError("Open a surface from a native editor area")
@@ -234,8 +244,9 @@ class NativeSurfaceManager:
                     if retained is not None and not retained.closed:
                         self._closing.append(retained)
                     raise
+            source = {"html": html, "url": url} if package is None else {"package": package}
             self._client.create(
-                surface_id, surface.generation, width=width, height=height, html=html, url=url
+                surface_id, surface.generation, width=width, height=height, **source
             )
             if self._draw_handler is None:
                 self._draw_handler = self.bpy.types.SpaceImageEditor.draw_handler_add(
@@ -243,7 +254,8 @@ class NativeSurfaceManager:
                 )
             if window.as_pointer() not in self._modal_windows:
                 with self.bpy.context.temp_override(window=window, area=area, region=region):
-                    result = self.bpy.ops.auroraview.surface_input("INVOKE_DEFAULT")
+                    operator = self._input_operator or self.bpy.ops.auroraview.surface_input
+                    result = operator("INVOKE_DEFAULT")
                 if "RUNNING_MODAL" not in result:
                     raise RuntimeError("Surface input operator did not start")
                 self._modal_windows.add(window.as_pointer())
@@ -571,14 +583,21 @@ class NativeSurfaceManager:
 
 
 def operator_classes(
-    manager_getter: Callable[[], NativeSurfaceManager | None], *, bpy: Any = None
+    manager_getter: Callable[[], NativeSurfaceManager | None],
+    *,
+    bpy: Any = None,
+    namespace: str = "auroraview",
 ) -> tuple[type, ...]:
     """Root add-on owns registration; modal handlers stay bound to one manager/window."""
+    import re
+
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", namespace):
+        raise ValueError("Invalid Blender operator namespace")
     if bpy is None:
         import bpy
 
     class AURORAVIEW_OT_surface_input(bpy.types.Operator):
-        bl_idname = "auroraview.surface_input"
+        bl_idname = namespace + ".surface_input"
         bl_label = "AuroraView Surface Input"
         bl_options = {"INTERNAL"}
 
@@ -609,4 +628,5 @@ def operator_classes(
         def cancel(self, context: Any) -> None:
             self._manager._modal_windows.discard(self._window_id)
 
+    AURORAVIEW_OT_surface_input.__name__ = namespace.upper() + "_OT_surface_input"
     return (AURORAVIEW_OT_surface_input,)
