@@ -132,8 +132,6 @@ class DockSession:
     def _factory(self):
         if self._renderer_factory:
             return self._renderer_factory
-        if self._packaged:
-            return packaged_renderer(self.bpy.context)
         from auroraview_offscreen import RendererProcess, resolve_bundle
 
         root = bundle_path(self.bpy.context)
@@ -156,7 +154,6 @@ class DockSession:
             raise ValueError("Supply a package and an explicit backend without HTML or URL")
         if backend is not None:
             self._bind_backend(backend, events)
-        self._packaged = package is not None
         try:
             if self.manager is None:
                 from .surfaces import NativeSurfaceManager
@@ -165,9 +162,15 @@ class DockSession:
                 options = (
                     {} if self._input_operator is None else {"input_operator": self._input_operator}
                 )
-                self.manager = factory(
-                    self.bpy, self._factory(), on_message=self._message, **options
+                renderer_factory = (
+                    self._factory()
+                    if package is None
+                    else (self._renderer_factory or packaged_renderer(self.bpy.context))
                 )
+                self.manager = factory(
+                    self.bpy, renderer_factory, on_message=self._message, **options
+                )
+                self._packaged = package is not None
                 self.scheduler.add_pump(self.tick)
             if package is not None:
                 return self.manager.open(context, split=split, package=package)

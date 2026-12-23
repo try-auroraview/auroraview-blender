@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from auroraview_blender.docking import DockSession
+from auroraview_blender.docking import DockSession, packaged_renderer
 
 
 class DockBackendTests(unittest.TestCase):
@@ -34,6 +34,83 @@ class DockBackendTests(unittest.TestCase):
     def bind(self, backend, events=()):
         self.session._bind_backend(backend, events)
         self.session.manager = self.manager
+
+    def test_packaged_renderer_verifies_route_bundle_and_package_contract(self):
+        from unittest.mock import patch
+
+        class PackageRuntime:
+            def __init__(self, executable, helper, *, startup_timeout=60):
+                self.executable = executable
+                self.helper = helper
+                self.startup_timeout = startup_timeout
+
+            create = staticmethod(
+                lambda executable, helper, *, package=None, startup_timeout=180: (
+                    executable,
+                    helper,
+                    package,
+                    startup_timeout,
+                )
+            )
+
+        class LegacyRuntime:
+            create = staticmethod(
+                lambda executable, helper, *, startup_timeout=60: (
+                    executable,
+                    helper,
+                    startup_timeout,
+                )
+            )
+
+        runtime = SimpleNamespace(RendererProcess=PackageRuntime, resolve_bundle=Mock())
+        bundle = Path("runtime") / "bundle"
+        helper = Path("runtime") / "helper"
+        context = SimpleNamespace(
+            preferences=SimpleNamespace(
+                addons={
+                    "auroraview_blender": SimpleNamespace(
+                        preferences=SimpleNamespace(renderer_bundle=str(bundle))
+                    )
+                }
+            )
+        )
+
+        with (
+            patch(
+                "auroraview_blender.docking.docking_capabilities",
+                return_value={
+                    "route_available": False,
+                    "reason": "Select a verified renderer bundle",
+                },
+            ) as capabilities,
+            patch.dict(sys.modules, {"auroraview_offscreen": runtime}),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Select a verified renderer bundle"):
+                packaged_renderer(context)
+            capabilities.assert_called_once_with(context)
+            runtime.resolve_bundle.assert_not_called()
+
+        runtime.resolve_bundle.return_value = (bundle, helper)
+        with (
+            patch(
+                "auroraview_blender.docking.docking_capabilities",
+                return_value={
+                    "route_available": True,
+                    "reason": "Ready",
+                },
+            ),
+            patch.dict(sys.modules, {"auroraview_offscreen": runtime}),
+        ):
+            with patch.object(Path, "is_file", return_value=True):
+                runtime.RendererProcess = LegacyRuntime
+                with self.assertRaisesRegex(RuntimeError, "does not support packaged editors"):
+                    packaged_renderer(context)
+                runtime.RendererProcess = PackageRuntime
+                factory = packaged_renderer(context)
+                renderer = factory()
+                self.assertEqual(renderer.startup_timeout, 180)
+                self.assertEqual((renderer.executable, renderer.helper), (bundle, helper))
+                runtime.resolve_bundle.assert_called_with(bundle)
 
     def test_other_documents_cannot_use_a_packaged_backend(self):
         manager = self.manager

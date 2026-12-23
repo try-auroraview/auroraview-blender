@@ -23,11 +23,16 @@ This keeps modal input bound to your manager even when other add-ons use
 AuroraView. Stop the session before unregistering the class.
 
 Call `packaged_renderer(context)` to check the selected portable runtime
-before requesting a split. Then use `dock.open(context, package=descriptor,
-backend=backend)` with the verified offscreen package contract. Each
-packaged editor needs its own session. It cannot share the backend with
-URL or HTML surfaces. The caller retains ownership of the backend. Stale
-surface generations are discarded before any backend method is invoked.
+before requesting a split, then pass its result as `renderer_factory` when
+constructing `DockSession`. Packaged editors require
+`auroraview-offscreen` with the verified package contract
+(`RendererProcess.create(..., package=...)` and `helper/package.cjs`);
+`v0.1.0` from the release lock predates it, so a newer runtime is needed.
+Then use `dock.open(context, package=descriptor, backend=backend)` with
+an explicit public backend (the caller retains ownership of it).
+Each packaged editor needs its own session and cannot share the backend
+with URL or HTML surfaces. Stale surface generations are discarded
+before any backend method is invoked.
 
 ## Showcase
 

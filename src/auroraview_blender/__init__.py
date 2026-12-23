@@ -71,7 +71,7 @@ def editor_input_class(namespace, session_getter, *, bpy=None):
 def open_editor(
     context=None, *, split=True, html=None, url=None, package=None, backend=None, events=()
 ):
-    """Mount HTML; an optional public BackendSession remains borrowed from its caller."""
+    """Mount HTML, URL or a packaged editor; a public BackendSession stays borrowed."""
     from .runtime import require_main_thread
 
     require_main_thread()

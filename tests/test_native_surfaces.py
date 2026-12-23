@@ -685,6 +685,46 @@ class NativeSurfaceTests(unittest.TestCase):
         self.assertFalse(self.manager.surfaces)
         self.renderer.terminate.assert_called_once()
 
+    def test_package_open_dispatches_package_and_invokes_custom_input_operator(self):
+        operator = Mock(return_value={"RUNNING_MODAL"})
+        manager = NativeSurfaceManager(
+            self.host.bpy, lambda: self.renderer, input_operator=operator
+        )
+        try:
+            package = {"document": "<main></main>", "entry": "app.js"}
+            surface_id = manager.open(self.host.context, split=False, package=package)
+            call = self.renderer.create.call_args
+            self.assertEqual(call.args[0], surface_id)
+            self.assertEqual(call.kwargs["package"], package)
+            self.assertNotIn("html", call.kwargs)
+            self.assertNotIn("url", call.kwargs)
+            operator.assert_called_once_with("INVOKE_DEFAULT")
+            self.host.bpy.ops.auroraview.surface_input.assert_not_called()
+            for options in (
+                {"html": "<p>", "package": package},
+                {"url": "https://example.invalid", "package": package},
+                {"html": "<p>", "url": "https://example.invalid"},
+                {},
+            ):
+                with self.assertRaisesRegex(
+                    ValueError, "Supply exactly one of html, url or package"
+                ):
+                    manager.open(self.host.context, split=False, **options)
+            with self.assertRaisesRegex(ValueError, "packaged editor descriptor"):
+                manager.open(self.host.context, split=False, package="<main></main>")
+            self.assertEqual(len(manager.surfaces), 1)
+        finally:
+            manager.stop(force=True)
+
+    def test_root_operator_namespace_is_reserved_for_the_root_addon(self):
+        with self.assertRaisesRegex(ValueError, "Invalid Blender operator namespace"):
+            operator_classes(lambda: self.manager, bpy=self.host.bpy, namespace="auroraview")
+        bpy = SimpleNamespace(types=SimpleNamespace(Operator=object))
+        self.assertEqual(
+            operator_classes(lambda: None, bpy=bpy, namespace="my_tool")[0].bl_idname,
+            "my_tool.surface_input",
+        )
+
     def test_open_rolls_back_if_modal_operator_or_renderer_create_fails(self):
         self.host.bpy.ops.auroraview.surface_input.return_value = {"CANCELLED"}
         with self.assertRaisesRegex(RuntimeError, "did not start"):

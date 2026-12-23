@@ -586,12 +586,17 @@ def operator_classes(
     manager_getter: Callable[[], NativeSurfaceManager | None],
     *,
     bpy: Any = None,
-    namespace: str = "auroraview",
+    namespace: str | None = None,
 ) -> tuple[type, ...]:
     """Root add-on owns registration; modal handlers stay bound to one manager/window."""
     import re
 
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", namespace):
+    root_registered = bpy is None or bpy is sys.modules.get("bpy") or namespace is None
+    namespace = namespace or ("auroraview" if root_registered else None)
+    if namespace is None or (
+        not root_registered
+        and (not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", namespace) or namespace == "auroraview")
+    ):
         raise ValueError("Invalid Blender operator namespace")
     if bpy is None:
         import bpy
